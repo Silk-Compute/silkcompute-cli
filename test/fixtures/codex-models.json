@@ -1,0 +1,362 @@
+{
+  "models": [
+    {
+      "slug": "deepseek-v4.1-flash-1017",
+      "display_name": "DeepSeek-V4.1-Flash-1017",
+      "supported_reasoning_levels": [
+        {
+          "effort": "none",
+          "description": "No thinking"
+        },
+        {
+          "effort": "low",
+          "description": "Light thinking"
+        },
+        {
+          "effort": "high",
+          "description": "Thorough thinking"
+        },
+        {
+          "effort": "max",
+          "description": "Deepest thinking"
+        }
+      ],
+      "shell_type": "unified_exec",
+      "visibility": "list",
+      "supported_in_api": true,
+      "priority": 0,
+      "include_apps_usage_instructions": false,
+      "support_verbosity": false,
+      "truncation_policy": {
+        "mode": "bytes",
+        "limit": 10000
+      },
+      "experimental_supported_tools": [],
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "default_reasoning_level": "high",
+      "context_window": 1048576,
+      "max_context_window": 1048576
+    },
+    {
+      "slug": "deepseek-v4.1-flash-1017-uncensored",
+      "display_name": "DeepSeek-V4.1-Flash-1017-uncensored",
+      "supported_reasoning_levels": [
+        {
+          "effort": "none",
+          "description": "No thinking"
+        },
+        {
+          "effort": "low",
+          "description": "Light thinking"
+        },
+        {
+          "effort": "high",
+          "description": "Thorough thinking"
+        },
+        {
+          "effort": "max",
+          "description": "Deepest thinking"
+        }
+      ],
+      "shell_type": "unified_exec",
+      "visibility": "list",
+      "supported_in_api": true,
+      "priority": 1,
+      "include_apps_usage_instructions": false,
+      "support_verbosity": false,
+      "truncation_policy": {
+        "mode": "bytes",
+        "limit": 10000
+      },
+      "experimental_supported_tools": [],
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "default_reasoning_level": "high",
+      "context_window": 1048576,
+      "max_context_window": 1048576
+    },
+    {
+      "slug": "ergo-1.0-cyber",
+      "display_name": "Ergo-1.0-Cyber",
+      "supported_reasoning_levels": [
+        {
+          "effort": "none",
+          "description": "No thinking"
+        },
+        {
+          "effort": "low",
+          "description": "Light thinking"
+        },
+        {
+          "effort": "high",
+          "description": "Thorough thinking"
+        },
+        {
+          "effort": "max",
+          "description": "Deepest thinking"
+        }
+      ],
+      "shell_type": "unified_exec",
+      "visibility": "list",
+      "supported_in_api": true,
+      "priority": 2,
+      "include_apps_usage_instructions": false,
+      "support_verbosity": false,
+      "truncation_policy": {
+        "mode": "bytes",
+        "limit": 10000
+      },
+      "experimental_supported_tools": [],
+      "input_modalities": [
+        "text"
+      ],
+      "default_reasoning_level": "high",
+      "context_window": 1048576,
+      "max_context_window": 1048576
+    },
+    {
+      "slug": "glm-5.3-flash-uncensored",
+      "display_name": "GLM-5.3-Flash-uncensored",
+      "supported_reasoning_levels": [
+        {
+          "effort": "none",
+          "description": "No thinking"
+        },
+        {
+          "effort": "low",
+          "description": "Light thinking"
+        },
+        {
+          "effort": "high",
+          "description": "Thorough thinking"
+        },
+        {
+          "effort": "max",
+          "description": "Deepest thinking"
+        }
+      ],
+      "shell_type": "unified_exec",
+      "visibility": "list",
+      "supported_in_api": true,
+      "priority": 3,
+      "include_apps_usage_instructions": false,
+      "support_verbosity": false,
+      "truncation_policy": {
+        "mode": "bytes",
+        "limit": 10000
+      },
+      "experimental_supported_tools": [],
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "default_reasoning_level": "high",
+      "context_window": 1048576,
+      "max_context_window": 1048576
+    },
+    {
+      "slug": "glm-5.3-uncensored",
+      "display_name": "GLM-5.3-uncensored",
+      "supported_reasoning_levels": [
+        {
+          "effort": "none",
+          "description": "No thinking"
+        },
+        {
+          "effort": "low",
+          "description": "Light thinking"
+        },
+        {
+          "effort": "high",
+          "description": "Thorough thinking"
+        },
+        {
+          "effort": "max",
+          "description": "Deepest thinking"
+        }
+      ],
+      "shell_type": "unified_exec",
+      "visibility": "list",
+      "supported_in_api": true,
+      "priority": 4,
+      "include_apps_usage_instructions": false,
+      "support_verbosity": false,
+      "truncation_policy": {
+        "mode": "bytes",
+        "limit": 10000
+      },
+      "experimental_supported_tools": [],
+      "input_modalities": [
+        "text"
+      ],
+      "default_reasoning_level": "high",
+      "context_window": 1048576,
+      "max_context_window": 1048576
+    },
+    {
+      "slug": "hy4-uncensored",
+      "display_name": "Hy4-uncensored",
+      "supported_reasoning_levels": [
+        {
+          "effort": "none",
+          "description": "No thinking"
+        },
+        {
+          "effort": "low",
+          "description": "Light thinking"
+        },
+        {
+          "effort": "high",
+          "description": "Thorough thinking"
+        },
+        {
+          "effort": "max",
+          "description": "Deepest thinking"
+        }
+      ],
+      "shell_type": "unified_exec",
+      "visibility": "list",
+      "supported_in_api": true,
+      "priority": 5,
+      "include_apps_usage_instructions": false,
+      "support_verbosity": false,
+      "truncation_policy": {
+        "mode": "bytes",
+        "limit": 10000
+      },
+      "experimental_supported_tools": [],
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "default_reasoning_level": "high",
+      "context_window": 1048576,
+      "max_context_window": 1048576
+    },
+    {
+      "slug": "kimi-k3.1-pro",
+      "display_name": "Kimi-K3.1-Pro",
+      "supported_reasoning_levels": [
+        {
+          "effort": "none",
+          "description": "No thinking"
+        },
+        {
+          "effort": "low",
+          "description": "Light thinking"
+        },
+        {
+          "effort": "high",
+          "description": "Thorough thinking"
+        },
+        {
+          "effort": "max",
+          "description": "Deepest thinking"
+        }
+      ],
+      "shell_type": "unified_exec",
+      "visibility": "list",
+      "supported_in_api": true,
+      "priority": 6,
+      "include_apps_usage_instructions": false,
+      "support_verbosity": false,
+      "truncation_policy": {
+        "mode": "bytes",
+        "limit": 10000
+      },
+      "experimental_supported_tools": [],
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "default_reasoning_level": "high",
+      "context_window": 1048576,
+      "max_context_window": 1048576
+    },
+    {
+      "slug": "kimi-k3.1-pro-uncensored",
+      "display_name": "Kimi-K3.1-Pro-uncensored",
+      "supported_reasoning_levels": [
+        {
+          "effort": "none",
+          "description": "No thinking"
+        },
+        {
+          "effort": "low",
+          "description": "Light thinking"
+        },
+        {
+          "effort": "high",
+          "description": "Thorough thinking"
+        },
+        {
+          "effort": "max",
+          "description": "Deepest thinking"
+        }
+      ],
+      "shell_type": "unified_exec",
+      "visibility": "list",
+      "supported_in_api": true,
+      "priority": 7,
+      "include_apps_usage_instructions": false,
+      "support_verbosity": false,
+      "truncation_policy": {
+        "mode": "bytes",
+        "limit": 10000
+      },
+      "experimental_supported_tools": [],
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "default_reasoning_level": "max",
+      "context_window": 1048576,
+      "max_context_window": 1048576
+    },
+    {
+      "slug": "qwen4-35b-a3b-uncensored",
+      "display_name": "Qwen4-35B-A3B-uncensored",
+      "supported_reasoning_levels": [
+        {
+          "effort": "none",
+          "description": "No thinking"
+        },
+        {
+          "effort": "low",
+          "description": "Light thinking"
+        },
+        {
+          "effort": "high",
+          "description": "Thorough thinking"
+        },
+        {
+          "effort": "max",
+          "description": "Deepest thinking"
+        }
+      ],
+      "shell_type": "unified_exec",
+      "visibility": "list",
+      "supported_in_api": true,
+      "priority": 8,
+      "include_apps_usage_instructions": false,
+      "support_verbosity": false,
+      "truncation_policy": {
+        "mode": "bytes",
+        "limit": 10000
+      },
+      "experimental_supported_tools": [],
+      "input_modalities": [
+        "text",
+        "image"
+      ],
+      "default_reasoning_level": "high",
+      "context_window": 1048576,
+      "max_context_window": 1048576
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "name": "silkcompute",
+  "version": "0.1.0",
+  "description": "Add Silk Compute's uncensored models to your coding agents: Claude Code, Codex, OpenCode, Pi, GitHub Copilot, DeepSeek Harness and more.",
+  "keywords": [
+    "uncensored",
+    "abliterated",
+    "llm",
+    "coding-agent",
+    "claude-code",
+    "codex",
+    "opencode",
+    "github-copilot",
+    "zed",
+    "cline",
+    "kilo-code",
+    "goose",
+    "crush",
+    "qwen-code",
+    "droid",
+    "kimi",
+    "pi",
+    "oh-my-pi",
+    "omp",
+    "mistral-vibe",
+    "openhands",
+    "openclaw",
+    "grok",
+    "junie",
+    "codebuddy",
+    "gptme",
+    "llm",
+    "minimax-code",
+    "nanocoder",
+    "fx",
+    "command-code",
+    "hermes",
+    "deepseek-harness",
+    "dsh"
+  ],
+  "homepage": "https://silkcompute.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Silk-Compute/silkcompute-cli.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Silk-Compute/silkcompute-cli/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "silkcompute": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node build.mjs && node test/roundtrip.mjs",
+    "prepublishOnly": "pnpm typecheck && pnpm build"
+  },
+  "devDependencies": {
+    "@clack/prompts": "1.9.0",
+    "@types/node": "22.15.30",
+    "esbuild": "0.28.2",
+    "jsonc-parser": "3.3.1",
+    "picocolors": "1.1.1",
+    "typescript": "5.9.3",
+    "yaml": "2.9.1"
+  }
+}

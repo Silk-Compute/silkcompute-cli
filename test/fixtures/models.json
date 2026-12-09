@@ -1,0 +1,185 @@
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "deepseek-v4.1-flash-1017",
+      "object": "model",
+      "created": 1794000648,
+      "owned_by": "silkcompute",
+      "context_length": 1048576,
+      "max_completion_tokens": 262144,
+      "reasoning_efforts": [
+        "none",
+        "low",
+        "high",
+        "max"
+      ],
+      "precision": "fp8",
+      "pricing": {
+        "prompt": "0.00000002",
+        "completion": "0.00000016",
+        "input_cache_read": "0.000000004"
+      }
+    },
+    {
+      "id": "deepseek-v4.1-flash-1017-uncensored",
+      "object": "model",
+      "created": 1793056217,
+      "owned_by": "silkcompute",
+      "context_length": 1048576,
+      "max_completion_tokens": 131072,
+      "reasoning_efforts": [
+        "none",
+        "low",
+        "high",
+        "max"
+      ],
+      "precision": "fp8",
+      "pricing": {
+        "prompt": "0.00000024",
+        "completion": "0.0000009",
+        "input_cache_read": "0.000000032"
+      }
+    },
+    {
+      "id": "ergo-1.0-cyber",
+      "object": "model",
+      "created": 1796232941,
+      "owned_by": "silkcompute",
+      "context_length": 1048576,
+      "max_completion_tokens": 131072,
+      "reasoning_efforts": [
+        "none",
+        "low",
+        "high",
+        "max"
+      ],
+      "precision": "mxfp4",
+      "pricing": {
+        "prompt": "0.0000012",
+        "completion": "0.0000036",
+        "input_cache_read": "0.000000036"
+      }
+    },
+    {
+      "id": "glm-5.3-flash-uncensored",
+      "object": "model",
+      "created": 1793027322,
+      "owned_by": "silkcompute",
+      "context_length": 1048576,
+      "max_completion_tokens": 131072,
+      "reasoning_efforts": [
+        "none",
+        "low",
+        "high",
+        "max"
+      ],
+      "precision": "nvfp4",
+      "pricing": {
+        "prompt": "0.00000024",
+        "completion": "0.000001",
+        "input_cache_read": "0.00000006"
+      }
+    },
+    {
+      "id": "glm-5.3-uncensored",
+      "object": "model",
+      "created": 1793025674,
+      "owned_by": "silkcompute",
+      "context_length": 1048576,
+      "max_completion_tokens": 131072,
+      "reasoning_efforts": [
+        "none",
+        "low",
+        "high",
+        "max"
+      ],
+      "precision": "nvfp4",
+      "pricing": {
+        "prompt": "0.0000015",
+        "completion": "0.000003",
+        "input_cache_read": "0.0000003"
+      }
+    },
+    {
+      "id": "hy4-uncensored",
+      "object": "model",
+      "created": 1793894995,
+      "owned_by": "silkcompute",
+      "context_length": 1048576,
+      "max_completion_tokens": 65536,
+      "reasoning_efforts": [
+        "none",
+        "low",
+        "high",
+        "max"
+      ],
+      "precision": "fp8",
+      "pricing": {
+        "prompt": "0.0000016",
+        "completion": "0.0000032",
+        "input_cache_read": "0.0000003"
+      }
+    },
+    {
+      "id": "kimi-k3.1-pro",
+      "object": "model",
+      "created": 1794000648,
+      "owned_by": "silkcompute",
+      "context_length": 1048576,
+      "max_completion_tokens": 131072,
+      "reasoning_efforts": [
+        "none",
+        "low",
+        "high",
+        "max"
+      ],
+      "precision": "mxfp4",
+      "pricing": {
+        "prompt": "0.0000005",
+        "completion": "0.000005",
+        "input_cache_read": "0.0000003"
+      }
+    },
+    {
+      "id": "kimi-k3.1-pro-uncensored",
+      "object": "model",
+      "created": 1793861630,
+      "owned_by": "silkcompute",
+      "context_length": 1048576,
+      "max_completion_tokens": 131072,
+      "reasoning_efforts": [
+        "none",
+        "low",
+        "high",
+        "max"
+      ],
+      "precision": "mxfp4",
+      "pricing": {
+        "prompt": "0.000003",
+        "completion": "0.000008",
+        "input_cache_read": "0.0000003"
+      }
+    },
+    {
+      "id": "qwen4-35b-a3b-uncensored",
+      "object": "model",
+      "created": 1796402339,
+      "owned_by": "silkcompute",
+      "context_length": 1048576,
+      "max_completion_tokens": 131072,
+      "reasoning_efforts": [
+        "none",
+        "low",
+        "high",
+        "max"
+      ],
+      "precision": "nvfp4",
+      "pricing": {
+        "prompt": "0.0000001",
+        "completion": "0.0000003",
+        "input_cache_read": "0.00000001"
+      }
+    }
+  ]
+}
