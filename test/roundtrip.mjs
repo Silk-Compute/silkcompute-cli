@@ -413,13 +413,71 @@ test('aliases, -a and plain names', async () => {
 })
 
 test('an empty folder that was there before stays', async () => {
-  // npm install -g opencode-ai makes ~/.config/opencode and leaves it empty.
+  // Installing OpenCode can make ~/.config/opencode and leave it empty.
   const box = sandbox()
   mkdirSync(join(box.home, '.config', 'opencode'), { recursive: true })
   const start = box.tree()
   await ok(box, 'add', '-y', 'opencode', 'codex')
   await ok(box, 'remove', '-y')
   assert.deepEqual(box.tree(), start)
+})
+
+// OpenCode 2's own format, under `providers`: ours goes in that format next
+// to the user's, an entry from before moves over, and remove gives the file back.
+const opencode2 =
+  '{\n  "$schema": "https://opencode.ai/config.json",\n  // mine\n  "providers": {\n    "mine": { "package": "@opencode/ai/providers/openai-compatible", "models": { "my-model": {} } }\n  }\n}\n'
+test('opencode 2, in its own format', async () => {
+  const box = sandbox({ files: { '.config/opencode/opencode.jsonc': opencode2 } })
+  const start = box.tree()
+  await ok(box, 'add', '-y', 'opencode')
+  const one = box.tree()
+  const config = JSON.parse(one['.config/opencode/opencode.jsonc'].replace('// mine\n', ''))
+  assert.equal(config.provider, undefined, 'OpenCode 1 format in an OpenCode 2 file')
+  const ours = config.providers.silkcompute
+  assert.ok(config.providers.mine, "the user's provider went")
+  assert.equal(ours.package, '@opencode/ai/providers/openai-compatible')
+  assert.deepEqual(ours.env, ['SILK_API_KEY'])
+  assert.equal(ours.settings.baseURL, `${box.url}/v1`)
+  assert.equal(config.model, `silkcompute/${defaultId}`)
+  const model = ours.models[defaultId]
+  assert.ok(Array.isArray(model.variants) && model.variants.every((variant) => variant.id === variant.settings.reasoningEffort))
+  assert.ok(!JSON.stringify(ours).includes(key), 'the key went into the file')
+  await ok(box, 'add', '-y', 'opencode')
+  assert.deepEqual(box.tree(), one, 'a second add changed files')
+  await ok(box, 'remove', '-y', 'opencode')
+  assert.deepEqual(box.tree(), start)
+})
+
+test("opencode, a setup from before moves to OpenCode 2's format", async () => {
+  const box = sandbox({ files: { '.config/opencode/opencode.jsonc': opencode2 } })
+  const start = box.tree()
+  await ok(box, 'add', '-y', 'opencode')
+  const v2 = box.tree()
+  // As an OpenCode 1 setup sat next to the user's providers.
+  const file = '.config/opencode/opencode.jsonc'
+  const config = JSON.parse(v2[file].replace('// mine\n', ''))
+  const before = opencode2.replace(
+    '\n}\n',
+    `,\n  "provider": { "silkcompute": { "npm": "@ai-sdk/openai-compatible", "models": {} } },\n  "model": "silkcompute/${defaultId}"\n}\n`,
+  )
+  const old = sandbox({ files: { [file]: before } })
+  await ok(old, 'add', '-y', 'opencode')
+  const moved = JSON.parse(old.tree()[file].replace('// mine\n', ''))
+  assert.equal(moved.provider, undefined, 'the OpenCode 1 entry stayed')
+  assert.deepEqual(moved.providers.mine, config.providers.mine)
+  assert.equal(moved.providers.silkcompute.package, config.providers.silkcompute.package)
+  assert.deepEqual(Object.keys(moved.providers.silkcompute.models), Object.keys(config.providers.silkcompute.models))
+  await ok(old, 'remove', '-y', 'opencode')
+  assert.deepEqual(old.tree()[file], start[file])
+
+  // OpenCode 2 run once, so its cli.json is there: a new file in 2's format.
+  const ran = sandbox({ files: { '.config/opencode/cli.json': '{}\n' } })
+  const empty = ran.tree()
+  await ok(ran, 'add', '-y', 'opencode')
+  const made = JSON.parse(ran.tree()['.config/opencode/opencode.json'])
+  assert.ok(made.providers.silkcompute && !made.provider, "a new file for OpenCode 2 in OpenCode 1's format")
+  await ok(ran, 'remove', '-y', 'opencode')
+  assert.deepEqual(ran.tree(), empty)
 })
 
 test('an unknown agent changes nothing', async () => {
