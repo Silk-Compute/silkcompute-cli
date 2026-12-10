@@ -1,7 +1,7 @@
 # Installs the agents named, or every one with a command-line tool on
-# Windows, the way each one's own docs say, one at a time. One that fails to
-# install is left out, and said so. The ids that installed go to
-# $env:LIVE_OUT\installed.txt.
+# Windows, the way each one's own docs say. Batches npm packages and runs
+# npm, uv, and curl installers in parallel lanes. One that fails to install is
+# left out, and said so. The ids that installed go to $env:LIVE_OUT\installed.txt.
 #
 #   ./test/live/install.ps1 -Agents "codex,claude-code"
 
@@ -27,69 +27,177 @@ $env:DISABLE_AUTOUPDATER = '1'
 $env:CONFIGURE = 'false'
 $env:ADD_TO_PATH = '1'
 
-# Runs one install in its own PowerShell with no input, for ten minutes at
-# most, its output in a file of which the log shows the end.
-function Install([string]$id, [string]$command, [string]$script) {
-  if ($want.Count -and $want -notcontains $id) { return }
-  Write-Host "::group::$id"
-  Write-Host "> $script"
-  $file = Join-Path ([IO.Path]::GetTempPath()) "install-$id.ps1"
-  $log = Join-Path $out "install-$id.log"
+function IsWanted([string]$id) {
+  return (-not $want.Count) -or ($want -contains $id)
+}
+
+function Start-Limited([string]$name, [string]$script) {
+  $file = Join-Path ([IO.Path]::GetTempPath()) "install-$name.ps1"
+  $log = Join-Path $out "install-$name.log"
   Set-Content -Path $file -Value $script -Encoding utf8
   $proc = Start-Process pwsh -ArgumentList '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $file `
     -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"
-  if (-not $proc.WaitForExit(600000)) {
-    taskkill /T /F /PID $proc.Id | Out-Null
-    Write-Host "killed after ten minutes"
+  return [pscustomobject]@{ Name = $name; Proc = $proc; Log = $log; Started = Get-Date }
+}
+
+function Wait-Limited($job, [int]$timeoutMs = 600000) {
+  if (-not $job.Proc.WaitForExit($timeoutMs)) {
+    taskkill /T /F /PID $job.Proc.Id | Out-Null
+    Add-Content -Path "$($job.Log).err" -Value "`nkilled after $([int]($timeoutMs / 60000)) minutes"
   }
-  foreach ($part in @($log, "$log.err")) {
-    $text = Get-Content -Raw $part -ErrorAction SilentlyContinue
-    if ($text) { Write-Host $text.Substring([Math]::Max(0, $text.Length - 3000)) }
-  }
-  # Installers that add their folder to the user PATH: this job's later steps get it too.
+}
+
+function Sync-UserPath {
   foreach ($dir in ([Environment]::GetEnvironmentVariable('Path', 'User') -split ';' | Where-Object { $_ })) {
     if (($env:PATH -split ';') -notcontains $dir) {
       $env:PATH = "$dir;$env:PATH"
       if ($env:GITHUB_PATH) { Add-Content -Path $env:GITHUB_PATH -Value $dir }
     }
   }
-  $found = Get-Command $command -ErrorAction SilentlyContinue | Select-Object -First 1
-  if ($found) {
-    $script:ok += $id
-    Write-Host "${id}: $($found.Source)"
-  } else {
-    $script:failed += $id
-    Write-Host "::warning::$id did not install: no $command on PATH"
+}
+
+$selected = [System.Collections.Generic.List[object]]::new()
+$npmItems = [System.Collections.Generic.List[object]]::new()
+$npmPost = [System.Collections.Generic.List[object]]::new()
+$uvItems = [System.Collections.Generic.List[object]]::new()
+$curlItems = [System.Collections.Generic.List[object]]::new()
+
+function Add-Npm([string]$id, [string]$command, [string]$pkg) {
+  if (-not (IsWanted $id)) { return }
+  $item = [pscustomobject]@{ Id = $id; Command = $command; Pkg = $pkg; Label = "npm install -g $pkg" }
+  $selected.Add($item)
+  $npmItems.Add($item)
+}
+
+function Add-NpmPost([string]$id, [string]$command, [string]$script) {
+  if (-not (IsWanted $id)) { return }
+  $item = [pscustomobject]@{ Id = $id; Command = $command; Script = $script; Label = $script }
+  $selected.Add($item)
+  $npmPost.Add($item)
+}
+
+function Add-Uv([string]$id, [string]$command, [string]$script) {
+  if (-not (IsWanted $id)) { return }
+  $item = [pscustomobject]@{ Id = $id; Command = $command; Script = $script; Label = $script }
+  $selected.Add($item)
+  $uvItems.Add($item)
+}
+
+function Add-Curl([string]$id, [string]$command, [string]$script) {
+  if (-not (IsWanted $id)) { return }
+  $item = [pscustomobject]@{ Id = $id; Command = $command; Script = $script; Label = $script }
+  $selected.Add($item)
+  $curlItems.Add($item)
+}
+
+Add-Curl claude-code claude 'irm https://claude.ai/install.ps1 | iex'
+Add-Npm codex codex '@openai/codex'
+Add-Npm opencode opencode '@opencode/cli'
+Add-Npm github-copilot copilot '@github/copilot'
+Add-Npm cline cline 'cline'
+Add-Npm kilo kilo '@kilocode/cli'
+Add-Curl goose goose '$env:CONFIGURE = "false"; irm https://raw.githubusercontent.com/aaif-goose/goose/main/download_cli.ps1 | iex'
+Add-Npm crush crush '@charmland/crush'
+Add-Npm qwen-code qwen '@qwen-code/qwen-code@latest'
+Add-Curl droid droid 'irm https://app.factory.ai/cli/windows | iex'
+Add-Curl kimi-code-cli kimi 'irm https://code.kimi.com/kimi-code/install.ps1 | iex'
+Add-Curl grok grok 'irm https://x.ai/cli/unified/install.ps1 | iex'
+Add-Curl junie junie "iex (irm 'https://junie.jetbrains.com/install.ps1')"
+Add-Npm codebuddy codebuddy '@tencent-ai/codebuddy-code'
+Add-NpmPost pi pi 'npm install -g --ignore-scripts --no-audit --no-fund @earendil-works/pi-coding-agent'
+Add-Curl oh-my-pi omp 'irm https://omp.sh/install.ps1 | iex'
+Add-Uv mistral-vibe vibe 'uv tool install mistral-vibe'
+Add-NpmPost openclaw openclaw '& ([scriptblock]::Create((iwr -useb https://openclaw.ai/install.ps1))) -NoOnboard'
+Add-Uv llm llm 'uv tool install llm'
+Add-Npm minimax-code mcode '@minimax-ai/code'
+Add-Npm nanocoder nanocoder '@nanocollective/nanocoder'
+Add-Npm mux xum '@coder/xum'
+Add-Npm command-code cmdc 'command-code@latest'
+Add-Curl hermes hermes '& ([scriptblock]::Create((irm https://hermes-agent.nousresearch.com/install.ps1))) -NonInteractive -SkipBrowser -SkipComputerUse -NoGatewayService'
+
+# Pre-install uv once if needed before starting background lanes.
+$needUv = $uvItems.Count -gt 0 -or (IsWanted 'kimi-code-cli') -or (IsWanted 'hermes')
+if ($needUv -and -not (Get-Command uv -ErrorAction SilentlyContinue)) {
+  Write-Host "::group::uv"
+  $uvJob = Start-Limited 'uv' 'irm https://astral.sh/uv/install.ps1 | iex'
+  Wait-Limited $uvJob
+  foreach ($part in @($uvJob.Log, "$($uvJob.Log).err")) {
+    $text = Get-Content -Raw $part -ErrorAction SilentlyContinue
+    if ($text) { Write-Host $text.Substring([Math]::Max(0, $text.Length - 2000)) }
   }
+  Sync-UserPath
   Write-Host "::endgroup::"
 }
 
-$uv = 'if (-not (Get-Command uv -ErrorAction SilentlyContinue)) { irm https://astral.sh/uv/install.ps1 | iex; $env:PATH = "$HOME\.local\bin;$env:PATH" }'
+# Lane 1 (background): batched npm install -g (with fallback) + npm-touching installers.
+$npmLaneJob = $null
+if ($npmItems.Count -gt 0 -or $npmPost.Count -gt 0) {
+  $lines = [System.Collections.Generic.List[string]]::new()
+  $lines.Add('$ErrorActionPreference = "Continue"')
+  if ($npmItems.Count -gt 0) {
+    $pkgs = ($npmItems | ForEach-Object { "'$($_.Pkg)'" }) -join ' '
+    $lines.Add("npm install -g --no-audit --no-fund $pkgs")
+    $lines.Add('if ($LASTEXITCODE -ne 0) {')
+    foreach ($item in $npmItems) {
+      $lines.Add("  if (-not (Get-Command '$($item.Command)' -ErrorAction SilentlyContinue)) { npm install -g --no-audit --no-fund '$($item.Pkg)' }")
+    }
+    $lines.Add('}')
+  }
+  foreach ($item in $npmPost) {
+    $lines.Add($item.Script)
+  }
+  $npmLaneJob = Start-Limited 'npm-lane' ($lines -join "`n")
+}
 
-Install claude-code claude 'irm https://claude.ai/install.ps1 | iex'
-Install codex codex 'npm install -g @openai/codex'
-Install opencode opencode 'npm install -g @opencode/cli'
-Install github-copilot copilot 'npm install -g @github/copilot'
-Install cline cline 'npm install -g cline'
-Install kilo kilo 'npm install -g @kilocode/cli'
-Install goose goose '$env:CONFIGURE = "false"; irm https://raw.githubusercontent.com/aaif-goose/goose/main/download_cli.ps1 | iex'
-Install crush crush 'npm install -g @charmland/crush'
-Install qwen-code qwen 'npm install -g @qwen-code/qwen-code@latest'
-Install droid droid 'irm https://app.factory.ai/cli/windows | iex'
-Install kimi-code-cli kimi 'irm https://code.kimi.com/kimi-code/install.ps1 | iex'
-Install grok grok 'irm https://x.ai/cli/unified/install.ps1 | iex'
-Install junie junie "iex (irm 'https://junie.jetbrains.com/install.ps1')"
-Install codebuddy codebuddy 'npm install -g @tencent-ai/codebuddy-code'
-Install pi pi 'npm install -g --ignore-scripts @earendil-works/pi-coding-agent'
-Install oh-my-pi omp 'irm https://omp.sh/install.ps1 | iex'
-Install mistral-vibe vibe "$uv; uv tool install mistral-vibe"
-Install openclaw openclaw '& ([scriptblock]::Create((iwr -useb https://openclaw.ai/install.ps1))) -NoOnboard'
-Install llm llm "$uv; uv tool install llm"
-Install minimax-code mcode 'npm install -g @minimax-ai/code'
-Install nanocoder nanocoder 'npm install -g @nanocollective/nanocoder'
-Install mux xum 'npm install -g @coder/xum'
-Install command-code cmdc 'npm install -g command-code@latest'
-Install hermes hermes '& ([scriptblock]::Create((irm https://hermes-agent.nousresearch.com/install.ps1))) -NonInteractive -SkipBrowser -SkipComputerUse -NoGatewayService'
+# Lane 2 (background): uv tool installs in parallel.
+$uvJobs = @()
+foreach ($item in $uvItems) {
+  $uvJobs += Start-Limited $item.Id $item.Script
+}
+
+# Lane 3 (foreground, serialized to avoid HKCU\Environment PATH races): curl/irm installers.
+foreach ($item in $curlItems) {
+  $job = Start-Limited $item.Id $item.Script
+  Wait-Limited $job
+  Sync-UserPath
+}
+
+if ($npmLaneJob) {
+  Wait-Limited $npmLaneJob 1200000
+  foreach ($item in $npmItems) {
+    Copy-Item $npmLaneJob.Log (Join-Path $out "install-$($item.Id).log") -ErrorAction SilentlyContinue
+    Copy-Item "$($npmLaneJob.Log).err" (Join-Path $out "install-$($item.Id).log.err") -ErrorAction SilentlyContinue
+  }
+  foreach ($item in $npmPost) {
+    Copy-Item $npmLaneJob.Log (Join-Path $out "install-$($item.Id).log") -ErrorAction SilentlyContinue
+    Copy-Item "$($npmLaneJob.Log).err" (Join-Path $out "install-$($item.Id).log.err") -ErrorAction SilentlyContinue
+  }
+  Sync-UserPath
+}
+
+foreach ($job in $uvJobs) {
+  Wait-Limited $job
+}
+Sync-UserPath
+
+foreach ($item in $selected) {
+  Write-Host "::group::$($item.Id)"
+  Write-Host "> $($item.Label)"
+  $log = Join-Path $out "install-$($item.Id).log"
+  foreach ($part in @($log, "$log.err")) {
+    $text = Get-Content -Raw $part -ErrorAction SilentlyContinue
+    if ($text) { Write-Host $text.Substring([Math]::Max(0, $text.Length - 3000)) }
+  }
+  $found = Get-Command $item.Command -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($found) {
+    $script:ok += $item.Id
+    Write-Host "$($item.Id): $($found.Source)"
+  } else {
+    $script:failed += $item.Id
+    Write-Host "::warning::$($item.Id) did not install: no $($item.Command) on PATH"
+  }
+  Write-Host "::endgroup::"
+}
 
 Set-Content -Path (Join-Path $out 'installed.txt') -Value ($ok -join ',')
 Set-Content -Path (Join-Path $out 'install-failed.txt') -Value ($failed -join ',')

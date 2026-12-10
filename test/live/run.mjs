@@ -209,14 +209,16 @@ async function live(id) {
   // reads .bashrc, and on macOS a login bash reads .bash_profile.
   const [file, args] =
     spec.profile && !windows ? ['bash', [process.platform === 'darwin' ? '-lc' : '-ic', command]] : shell(command)
-  console.log(`\n--- ${id}\n$ ${command}`)
+  const buf = []
+  const log = (line) => buf.push(line)
+  log(`\n--- ${id}\n$ ${command}`)
   const started = Date.now()
   const stdin = (windows && spec.windowsStdin) || 'ignore'
   const result = await run(file, args, { cwd: dir, env: { ...env, ...quiet, TASK: task, ...spec.env } }, (spec.minutes ?? 6) * 60_000, stdin)
   const seconds = Math.round((Date.now() - started) / 1000)
   const output = mask(plain(result.text))
   writeFileSync(join(out, `${id}.log`), `$ ${command}\nexit ${result.code} after ${seconds}s\n\n${output}`)
-  console.log(output.trimEnd().split('\n').slice(-25).map((line) => `  ${line.slice(0, 300)}`).join('\n'))
+  log(output.trimEnd().split('\n').slice(-25).map((line) => `  ${line.slice(0, 300)}`).join('\n'))
 
   const printed = spawnSync(python, ['hello.py'], { cwd: dir, encoding: 'utf8' })
   const hello = `${printed.stdout ?? ''}${printed.stderr ?? ''}`.trim()
@@ -231,7 +233,8 @@ async function live(id) {
     if (newest) appendFileSync(join(out, `${id}.log`), `\n--- the end of ${shortPath(newest)}\n${mask(readFileSync(newest, 'utf8').split('\n').slice(-80).join('\n'))}\n`)
   }
   const found = mentions([...roots(), dir, realpathSync.native(tmpdir())], started - 2000, model, ourFiles)
-  const all = found.filter((path) => !path.startsWith(join(work, id) + (windows ? '\\' : '/') + '.git'))
+  const otherWork = (path) => path.startsWith(work + (windows ? '\\' : '/')) && !path.startsWith(dir + (windows ? '\\' : '/'))
+  const all = found.filter((path) => !otherWork(path) && !path.startsWith(join(work, id) + (windows ? '\\' : '/') + '.git'))
   // An earlier agent's files can still be written to as this one starts.
   const fresh = all.filter((path) => !credited.has(path))
   const evidence = fresh.length ? fresh : all
@@ -246,6 +249,7 @@ async function live(id) {
     log: evidence.map(shortPath).slice(0, 3),
   }
   runs.push(entry)
+  console.log(buf.join('\n'))
   check(`${id} fixed hello.py`, entry.fixed, `prints "${entry.hello}", exit ${result.code}, ${seconds}s`)
   check(`${id} output says Hello, Silk`, entry.said)
   console.log(`  model named in: ${entry.log.join(', ') || 'no file changed during the run'}`)
@@ -258,7 +262,15 @@ if (ids.length && !values['skip-live']) {
   const before = snapshot()
   check('add for the live runs', silk('add', '-y', '-a', ids.join(',')).code === 0)
   const added = snapshot()
-  for (const id of ids) if (specs[id].command) await live(id)
+  const runnable = ids.filter((id) => specs[id].command)
+  const concurrency = Math.max(1, Number(process.env.LIVE_CONCURRENCY) || 4)
+  let nextIdx = 0
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, runnable.length) }, async () => {
+      while (nextIdx < runnable.length) await live(runnable[nextIdx++])
+    }),
+  )
+  runs.sort((a, b) => runnable.indexOf(a.id) - runnable.indexOf(b.id))
 
   // claude-silk from the other two Windows shells, on a one-word reply.
   if (windows && ids.includes('claude-code')) {
@@ -269,14 +281,16 @@ if (ids.length && !values['skip-live']) {
       cmd: ['cmd.exe', ['/d', '/s', '/c', `"claude-silk -p "${prompt}" ${flags}"`], { windowsVerbatimArguments: true }],
       'Git Bash': [gitBash, ['-lc', `claude-silk -p '${prompt}' ${flags}`], {}],
     }
-    for (const [name, [file, args, extra]] of Object.entries(shells)) {
-      const result = await run(file, args, { cwd: work, env, ...extra }, 300_000)
-      const text = mask(plain(result.text))
-      writeFileSync(join(out, `claude-silk-${name.replace(/\W/g, '')}.log`), text)
-      const used = [...text.matchAll(/"([\w.-]+-uncensored)"/g)].map((match) => match[1])
-      check(`claude-silk from ${name}`, result.code === 0 && used.length > 0, `exit ${result.code}, models ${[...new Set(used)].join(', ') || 'none'}: ${text.slice(-300)}`)
-      check(`claude-silk from ${name} read the carried-over CLAUDE.md`, text.includes(marker))
-    }
+    await Promise.all(
+      Object.entries(shells).map(async ([name, [file, args, extra]]) => {
+        const result = await run(file, args, { cwd: work, env, ...extra }, 300_000)
+        const text = mask(plain(result.text))
+        writeFileSync(join(out, `claude-silk-${name.replace(/\W/g, '')}.log`), text)
+        const used = [...text.matchAll(/"([\w.-]+-uncensored)"/g)].map((match) => match[1])
+        check(`claude-silk from ${name}`, result.code === 0 && used.length > 0, `exit ${result.code}, models ${[...new Set(used)].join(', ') || 'none'}: ${text.slice(-300)}`)
+        check(`claude-silk from ${name} read the carried-over CLAUDE.md`, text.includes(marker))
+      }),
+    )
   }
   if (ids.includes('claude-code')) check('claude-silk read the carried-over CLAUDE.md', readFileSync(join(out, 'claude-code.log'), 'utf8').includes(marker))
 

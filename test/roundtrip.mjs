@@ -4,7 +4,7 @@
 // writes the real home folder. Needs `pnpm build` first; `pnpm test` does both.
 
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
+import { execFile, fork } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { cpus, homedir, tmpdir } from 'node:os'
@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const cli = join(here, '..', 'dist', 'cli.js')
 const guard = join(here, 'guard.cjs')
+const workerScript = join(here, 'worker.mjs')
 const windows = process.platform === 'win32'
 const key = 'sk-test-roundtrip-0000000000'
 const realHome = homedir()
@@ -73,7 +74,7 @@ const seen = new Set()
 let cases = 0
 
 /** A case's folder: a home with the given files in it, and the CLI run with that home only. */
-function sandbox({ files = {}, env = {} } = {}) {
+function sandbox({ files = {}, env = {}, spawn = false } = {}) {
   const name = `case${String(++cases).padStart(3, '0')}`
   const root = join(scratch, name)
   const home = join(root, 'home')
@@ -103,21 +104,107 @@ function sandbox({ files = {}, env = {} } = {}) {
   for (const [name, value] of Object.entries(childEnv)) if (value === undefined) delete childEnv[name]
   return {
     home,
-    options: { files, env },
+    options: { files, env, spawn },
     url: childEnv.SILKCOMPUTE_API_URL,
     use: (catalog) => catalogs.set(name, catalog),
-    run: (...args) => run(childEnv, home, args),
+    run: (...args) => (spawn ? spawnRun(childEnv, home, args) : run(childEnv, home, args)),
     tree: () => snapshot(home),
   }
 }
 
-function run(env, cwd, args) {
+function spawnRun(env, cwd, args) {
   return new Promise((done) => {
     execFile(process.execPath, ['--require', guard, cli, ...args], { env, cwd, timeout: 60_000 }, (error, stdout, stderr) => {
       const out = (stdout + stderr).replace(/\x1b\[[0-9;]*m/g, '')
       done({ code: error ? (typeof error.code === 'number' ? error.code : 1) : 0, out })
     })
   })
+}
+
+// Pool of warm worker processes running under --require guard.cjs so the ~500
+// round-trip runs avoid cold-starting Node every time, while `spawn: true` cases
+// still exercise dist/cli.js end to end as a fresh OS process.
+const poolSize = Math.min(8, Math.max(2, cpus().length))
+const idleWorkers = []
+const pendingRuns = []
+const allWorkers = []
+let runSeq = 0
+
+function createWorker() {
+  const child = fork(workerScript, [], {
+    execArgv: ['--require', guard],
+    stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    env: {
+      PATH: process.env.PATH,
+      HOME: scratch,
+      USERPROFILE: scratch,
+      SILKCOMPUTE_TEST_ROOT: scratch,
+      ...(windows ? pick(process.env, ['SystemRoot', 'windir', 'ComSpec', 'PATHEXT']) : {}),
+    },
+  })
+  const worker = { child, busy: false, job: null }
+  child.on('message', (msg) => {
+    const job = worker.job
+    worker.job = null
+    worker.busy = false
+    if (job) {
+      clearTimeout(job.timer)
+      job.done({ code: msg.code, out: msg.out })
+    }
+    dispatch(worker)
+  })
+  child.on('exit', (code) => {
+    const idx = allWorkers.indexOf(worker)
+    if (idx !== -1) allWorkers.splice(idx, 1)
+    const idleIdx = idleWorkers.indexOf(worker)
+    if (idleIdx !== -1) idleWorkers.splice(idleIdx, 1)
+    const job = worker.job
+    if (job) {
+      worker.job = null
+      clearTimeout(job.timer)
+      job.done({ code: code || 1, out: `worker exited unexpectedly (${code})` })
+    }
+  })
+  allWorkers.push(worker)
+  return worker
+}
+
+function dispatch(worker) {
+  if (pendingRuns.length === 0) {
+    idleWorkers.push(worker)
+    return
+  }
+  const job = pendingRuns.shift()
+  worker.busy = true
+  worker.job = job
+  job.timer = setTimeout(() => {
+    if (worker.job !== job) return
+    worker.job = null
+    worker.child.kill('SIGKILL')
+    job.done({ code: 1, out: 'timed out after 60s' })
+  }, 60_000)
+  worker.child.send({ id: job.id, env: job.env, cwd: job.cwd, args: job.args })
+}
+
+function run(env, cwd, args) {
+  return new Promise((done) => {
+    pendingRuns.push({ id: ++runSeq, env, cwd, args, done, timer: null })
+    const worker = idleWorkers.pop() ?? (allWorkers.length < poolSize ? createWorker() : null)
+    if (worker) dispatch(worker)
+  })
+}
+
+function closeWorkers() {
+  return Promise.all(
+    [...allWorkers].map(
+      (worker) =>
+        new Promise((done) => {
+          if (worker.child.exitCode !== null || worker.child.signalCode !== null) return done()
+          worker.child.once('exit', () => done())
+          worker.child.kill()
+        }),
+    ),
+  )
 }
 
 /** Every folder and file under home: each file's text and, off Windows, its mode. */
@@ -257,12 +344,53 @@ const seeds = (id) => (id === 'deepseek-harness' ? dshProfile : {})
 const tests = []
 const test = (name, body) => tests.push({ name, body })
 
-// What the CLI says it can set up.
-const empty = sandbox()
+// What the CLI says it can set up (spawned end-to-end through dist/cli.js).
+const empty = sandbox({ spawn: true })
 const listing = await ok(empty, 'list')
 const agentIds = [...listing.matchAll(/^(\S+)\s+(?:yes|no)\s+no\s*$/gm)].map((match) => match[1])
 assert.ok(agentIds.length > 10, `list showed too few agents:\n${listing}`)
 assert.match(listing, /API key\s+SILK_API_KEY \(working\)/)
+
+// Run the multi-agent end-to-end spawn cases first so they overlap with the worker pool.
+for (const shell of windows ? ['none'] : ['bash', 'fish']) {
+  test(`every agent at once, ${shell}`, async () => {
+    const files = {
+      ...dshProfile,
+      ...(shell === 'bash' ? { '.bashrc': '# mine\nexport EDITOR=vi\n', '.bash_profile': '. ~/.bashrc\n', '.profile': '# mine\n' } : {}),
+    }
+    const env = { SHELL: shell === 'none' ? undefined : `/bin/${shell}` }
+    const box = sandbox({ files, env, spawn: shell !== 'fish' })
+    const start = box.tree()
+    const out = await planned(box, 'add', '-y', ...agentIds)
+    if (!windows) assert.match(out, /Terminal\s+saved claude-silk in /)
+    const one = box.tree()
+    // Handled like a model it knows, Claude Code would ask ours for twice the output.
+    const cap = Number(JSON.parse(one['.claude-silk/settings.json']).env.CLAUDE_CODE_MAX_OUTPUT_TOKENS)
+    assert.ok(cap > 0 && cap <= 32_000, `claude-silk asks for up to ${cap} output tokens`)
+    if (!windows) {
+      const file =
+        shell === 'fish' ? '.config/fish/conf.d/silkcompute.fish' : process.platform === 'darwin' ? '.bash_profile' : '.bashrc'
+      assert.match(one[file] ?? '', /# >>> silkcompute >>>\n.*claude-silk.*\n# <<< silkcompute <<<\n$/)
+      assert.ok(!one[file].includes(key), 'a key from the environment went in the profile')
+    }
+    await ok(box, 'add', '-y', ...agentIds)
+    assert.deepEqual(box.tree(), one, 'a second add changed files')
+
+    const listed = await ok(box, 'list')
+    for (const id of agentIds) assert.match(listed, new RegExp(`^${id}\\s+(yes|no)\\s+yes\\s+\\S`, 'm'))
+    assert.match(listed, /API key\s+SILK_API_KEY \(working\)/)
+    for (const model of today.models.data.filter((item) => item.id.endsWith('-uncensored'))) {
+      assert.match(listed, new RegExp(`^\\s+${model.id.replace(/\./g, '\\.')}$`, 'm'))
+    }
+
+    await ok(box, 'update')
+    assert.deepEqual(box.tree(), one, 'an update with no new models changed files')
+    await checkUpdate(box, one, ...agentIds)
+    const removed = await planned(box, 'remove', '-y')
+    if (!windows) assert.match(removed, /Terminal\s+removed claude-silk from /)
+    assert.deepEqual(box.tree(), start, 'remove left something behind')
+  })
+}
 
 for (const id of agentIds) {
   test(id, async () => {
@@ -355,46 +483,6 @@ for (const id of agentIds) {
     await ok(box, 'add', '-y', id)
     await ok(box, 'remove', '-y', id)
     assert.deepEqual(tree(), start, 'remove deleted or changed a file of the user\'s')
-  })
-}
-
-for (const shell of windows ? ['none'] : ['bash', 'fish']) {
-  test(`every agent at once, ${shell}`, async () => {
-    const files = {
-      ...dshProfile,
-      ...(shell === 'bash' ? { '.bashrc': '# mine\nexport EDITOR=vi\n', '.bash_profile': '. ~/.bashrc\n', '.profile': '# mine\n' } : {}),
-    }
-    const env = { SHELL: shell === 'none' ? undefined : `/bin/${shell}` }
-    const box = sandbox({ files, env })
-    const start = box.tree()
-    const out = await planned(box, 'add', '-y', ...agentIds)
-    if (!windows) assert.match(out, /Terminal\s+saved claude-silk in /)
-    const one = box.tree()
-    // Handled like a model it knows, Claude Code would ask ours for twice the output.
-    const cap = Number(JSON.parse(one['.claude-silk/settings.json']).env.CLAUDE_CODE_MAX_OUTPUT_TOKENS)
-    assert.ok(cap > 0 && cap <= 32_000, `claude-silk asks for up to ${cap} output tokens`)
-    if (!windows) {
-      const file =
-        shell === 'fish' ? '.config/fish/conf.d/silkcompute.fish' : process.platform === 'darwin' ? '.bash_profile' : '.bashrc'
-      assert.match(one[file] ?? '', /# >>> silkcompute >>>\n.*claude-silk.*\n# <<< silkcompute <<<\n$/)
-      assert.ok(!one[file].includes(key), 'a key from the environment went in the profile')
-    }
-    await ok(box, 'add', '-y', ...agentIds)
-    assert.deepEqual(box.tree(), one, 'a second add changed files')
-
-    const listed = await ok(box, 'list')
-    for (const id of agentIds) assert.match(listed, new RegExp(`^${id}\\s+(yes|no)\\s+yes\\s+\\S`, 'm'))
-    assert.match(listed, /API key\s+SILK_API_KEY \(working\)/)
-    for (const model of today.models.data.filter((item) => item.id.endsWith('-uncensored'))) {
-      assert.match(listed, new RegExp(`^\\s+${model.id.replace(/\./g, '\\.')}$`, 'm'))
-    }
-
-    await ok(box, 'update')
-    assert.deepEqual(box.tree(), one, 'an update with no new models changed files')
-    await checkUpdate(box, one, ...agentIds)
-    const removed = await planned(box, 'remove', '-y')
-    if (!windows) assert.match(removed, /Terminal\s+removed claude-silk from /)
-    assert.deepEqual(box.tree(), start, 'remove left something behind')
   })
 }
 
@@ -609,6 +697,7 @@ await Promise.all(
   }),
 )
 server.close()
+await closeWorkers()
 // Most agents edit a file that can be the user's; if none left one, the check above checked nothing.
 if ([...leaves.values()].filter((files) => files.length).length < agentIds.length / 2) {
   failures.push('files remove would empty')

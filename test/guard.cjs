@@ -7,11 +7,15 @@ const { homedir } = require('node:os')
 const { resolve, sep } = require('node:path')
 const { fileURLToPath } = require('node:url')
 
-const root = process.env.SILKCOMPUTE_TEST_ROOT
-if (!root) throw new Error('SILKCOMPUTE_TEST_ROOT is not set')
+function currentRoot() {
+  const root = process.env.SILKCOMPUTE_TEST_ROOT
+  if (!root) throw new Error('SILKCOMPUTE_TEST_ROOT is not set')
+  return root
+}
 
 function check(target, name) {
   if (typeof target === 'number') return // a file descriptor, opened through a checked call
+  const root = currentRoot()
   // Windows long paths, as rmSync passes them on: \\?\C:\... and \\?\UNC\server\...
   const path = resolve(target instanceof URL ? fileURLToPath(target) : String(target)).replace(
     /^\\\\\?\\(UNC\\)?/,

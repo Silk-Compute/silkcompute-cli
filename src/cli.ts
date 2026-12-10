@@ -705,4 +705,4 @@ function fail(text: string): never {
   process.exit(1)
 }
 
-main().catch((error) => fail(message(error)))
+await main().catch((error) => fail(message(error)))

@@ -28,17 +28,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  live:
-    name: ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 240
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(inputs.os == 'all' && '["ubuntu-latest","windows-latest","macos-latest"]' || format('["{0}"]', inputs.os)) }}
-    env:
-      AGENTS: ${{ inputs.agents }}
-      LIVE_OUT: ${{ github.workspace }}/live-out
+  build:
+    name: Build & plan
+    if: github.repository == 'Silk-Compute/silkcompute-cli'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -46,18 +42,95 @@ jobs:
           version: 12.18.0
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: '24'
           cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: live-dist
+          path: dist
+          retention-days: 1
+      # Full runs split the 27 agents across 3 parallel shards per OS so each
+      # runner installs ~9 agents (no 60s disk cleanup needed, ~3x faster).
+      - name: Plan matrix
+        id: plan
+        env:
+          REQ_OS: ${{ inputs.os }}
+          REQ_AGENTS: ${{ inputs.agents }}
+        run: |
+          node --input-type=module - <<'JS'
+          import { appendFileSync } from 'node:fs'
+          const oses = process.env.REQ_OS === 'all'
+            ? ['ubuntu-latest', 'windows-latest', 'macos-latest']
+            : [process.env.REQ_OS]
+          const req = (process.env.REQ_AGENTS || '').trim()
+          const shards = req
+            ? [{ shard: 'custom', agents: req, typedKey: true }]
+            : [
+                { shard: '1', agents: 'claude-code,codex,opencode,github-copilot,cline,goose,oh-my-pi,openhands,hermes', typedKey: true },
+                { shard: '2', agents: 'kilo,crush,qwen-code,codebuddy,droid,kimi-code-cli,grok,gptme,openclaw', typedKey: false },
+                { shard: '3', agents: 'pi,minimax-code,nanocoder,mux,command-code,mistral-vibe,junie,llm,fx', typedKey: false },
+              ]
+          const include = oses.flatMap((os) => shards.map((s) => ({ os, ...s })))
+          appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify({ include })}\n`)
+          JS
+
+  live:
+    name: ${{ matrix.os }}${{ matrix.shard != 'custom' && format(' (shard {0})', matrix.shard) || '' }}
+    needs: build
+    if: github.repository == 'Silk-Compute/silkcompute-cli'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.build.outputs.matrix) }}
+    env:
+      AGENTS: ${{ matrix.agents }}
+      LIVE_OUT: ${{ github.workspace }}/live-out
+      LIVE_CONCURRENCY: '4'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      - uses: actions/download-artifact@v7
+        with:
+          name: live-dist
+          path: dist
 
-      # Thirty agents need more room than the Linux runner leaves free.
+      # Cache npm and uv downloads across live runs so reinstalls don't re-fetch every tarball/wheel.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/uv
+            ~/Library/Caches/uv
+            ~/AppData/Local/npm-cache
+            ~/AppData/Local/uv/cache
+          key: live-pkg-${{ runner.os }}-${{ matrix.shard }}
+          restore-keys: |
+            live-pkg-${{ runner.os }}-
+
+      # Only free disk space on Linux if a custom run requests many agents and free space is tight.
       - name: Make room
         if: runner.os == 'Linux'
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+        run: |
+          count=$(echo "$AGENTS" | tr ',' '\n' | grep -c .)
+          avail=$(df -BG --output=avail / | tail -1 | tr -dc '0-9')
+          echo "agents=$count avail=${avail}G"
+          if [ "$count" -gt 12 ] && [ "$avail" -lt 25 ]; then
+            sudo rm -rf /usr/share/dotnet &
+            sudo rm -rf /usr/local/lib/android &
+            sudo rm -rf /opt/ghc &
+            sudo rm -rf /opt/hostedtoolcache/CodeQL &
+            wait
+            df -h /
+          fi
+
       - name: Install the agents
         if: runner.os != 'Windows'
         shell: bash
@@ -82,7 +155,7 @@ jobs:
         run: node test/live/run.mjs ${{ !inputs.live && '--skip-live' || '' }}
 
       - name: A typed key on Windows
-        if: runner.os == 'Windows' && !cancelled()
+        if: runner.os == 'Windows' && matrix.typedKey && !cancelled()
         shell: pwsh
         env:
           TYPED_KEY: ${{ secrets.SILK_API_KEY }}
@@ -93,6 +166,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: live-${{ matrix.os }}
+          name: live-${{ matrix.os }}-${{ matrix.shard }}
           path: live-out
           retention-days: 14
