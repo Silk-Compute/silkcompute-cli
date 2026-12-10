@@ -68,7 +68,7 @@ $uv = 'if (-not (Get-Command uv -ErrorAction SilentlyContinue)) { irm https://as
 
 Install claude-code claude 'irm https://claude.ai/install.ps1 | iex'
 Install codex codex 'npm install -g @openai/codex'
-Install opencode opencode 'npm install -g opencode-ai'
+Install opencode opencode 'npm install -g @opencode/cli'
 Install github-copilot copilot 'npm install -g @github/copilot'
 Install cline cline 'npm install -g cline'
 Install kilo kilo 'npm install -g @kilocode/cli'

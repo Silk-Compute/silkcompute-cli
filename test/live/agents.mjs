@@ -24,7 +24,8 @@ export const specs = {
     profile: true,
   },
   codex: { command: 'codex --profile silk exec --skip-git-repo-check --sandbox danger-full-access {task}' },
-  opencode: { command: 'opencode run --auto --format json -m silkcompute/{model} {task}' },
+  // A private server, so it has the key, as OpenCode 2's docs run it in CI.
+  opencode: { command: 'opencode run --standalone --auto --format json -m silkcompute/{model} {task}' },
   'github-copilot': { command: 'copilot --model silkcompute/{model} --allow-all-tools --no-auto-update -p {task}' },
   cline: { command: 'cline -y {task}' },
   kilo: { command: 'kilo run --auto --model silkcompute/{model} {task}' },

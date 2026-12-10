@@ -60,7 +60,7 @@ uv_ready() {
 
 install claude-code claude 'curl -fsSL https://claude.ai/install.sh | bash'
 install codex codex 'npm install -g @openai/codex'
-install opencode opencode 'npm install -g opencode-ai'
+install opencode opencode 'npm install -g @opencode/cli'
 install github-copilot copilot 'npm install -g @github/copilot'
 install cline cline 'npm install -g cline'
 install kilo kilo 'npm install -g @kilocode/cli'
