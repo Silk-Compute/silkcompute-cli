@@ -1,6 +1,6 @@
 {
   "name": "silkcompute",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Add Silk Compute's uncensored models to your coding agents: Claude Code, Codex, OpenCode, Pi, GitHub Copilot, DeepSeek Harness and more.",
   "keywords": [
     "uncensored",
