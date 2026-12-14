@@ -22,7 +22,7 @@
       }
     },
     {
-      "id": "deepseek-v4.1-flash-1017-uncensored",
+      "id": "deepseek-v4.1-flash-1214-uncensored",
       "object": "model",
       "created": 1793056217,
       "owned_by": "silkcompute",
@@ -38,7 +38,7 @@
       "pricing": {
         "prompt": "0.00000024",
         "completion": "0.0000009",
-        "input_cache_read": "0.000000032"
+        "input_cache_read": "0.000000038"
       }
     },
     {

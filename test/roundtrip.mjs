@@ -25,7 +25,7 @@ const began = Date.now()
 // one arrives and another changes its price and output limit.
 const fixture = (name) => JSON.parse(readFileSync(join(here, 'fixtures', name), 'utf8'))
 const today = { models: fixture('models.json'), codex: fixture('codex-models.json') }
-const defaultId = 'deepseek-v4.1-flash-1017-uncensored'
+const defaultId = 'deepseek-v4.1-flash-1214-uncensored'
 const others = today.models.data.map((model) => model.id).filter((id) => id.endsWith('-uncensored') && id !== defaultId)
 const [changed, retired] = others
 const added = 'silk-test-1-uncensored'
@@ -673,7 +673,7 @@ test('models', async () => {
     const shown = new RegExp(`^${model.id.replace(/\./g, '\\.')}\\s`, 'm').test(out)
     assert.equal(shown, model.id.endsWith('-uncensored'), `${model.id} ${shown ? 'shown' : 'missing'}`)
   }
-  assert.match(out, /^deepseek-v4\.1-flash-1017-uncensored\s+1M\s+128K\s+\$0\.24\s+\$0\.90$/m)
+  assert.match(out, /^deepseek-v4\.1-flash-1214-uncensored\s+1M\s+128K\s+\$0\.24\s+\$0\.90$/m)
   const all = await ok(box, 'models', '--standard')
   assert.match(all, /^kimi-k3\.1-pro\s/m)
   assert.deepEqual(box.tree(), {})

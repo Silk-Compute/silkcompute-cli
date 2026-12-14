@@ -41,8 +41,8 @@
       "max_context_window": 1048576
     },
     {
-      "slug": "deepseek-v4.1-flash-1017-uncensored",
-      "display_name": "DeepSeek-V4.1-Flash-1017-uncensored",
+      "slug": "deepseek-v4.1-flash-1214-uncensored",
+      "display_name": "DeepSeek-V4.1-Flash-1214-uncensored",
       "supported_reasoning_levels": [
         {
           "effort": "none",

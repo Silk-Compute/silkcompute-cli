@@ -24,7 +24,7 @@ const windows = process.platform === 'win32'
 const home = homedir()
 const key = process.env.SILK_API_KEY?.trim()
 if (!key) throw new Error('SILK_API_KEY is not set')
-const model = 'deepseek-v4.1-flash-1017-uncensored'
+const model = 'deepseek-v4.1-flash-1214-uncensored'
 const task = "hello.py prints the wrong greeting. Fix it so it prints 'Hello, Silk' and run it to confirm."
 const broken = 'def greet(name):\n    return "Goodbye, " + name\n\nprint(greet("Silk"))\n'
 const python = windows ? 'python' : 'python3'

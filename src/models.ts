@@ -7,7 +7,7 @@ export const apiUrl = (process.env.SILKCOMPUTE_API_URL ?? 'https://api.silkcompu
 export const keysUrl = 'https://platform.silkcompute.com/api-keys'
 
 /** The model agents start on, unless the user names another. */
-export const defaultModelId = 'deepseek-v4.1-flash-1017-uncensored'
+export const defaultModelId = 'deepseek-v4.1-flash-1214-uncensored'
 
 export interface Model {
   id: string
