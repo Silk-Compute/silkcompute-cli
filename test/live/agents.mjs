@@ -27,7 +27,8 @@ export const specs = {
   // A private server, so it has the key, as OpenCode 2's docs run it in CI.
   opencode: { command: 'opencode run --standalone --auto --format json -m silkcompute/{model} {task}' },
   'github-copilot': { command: 'copilot --model silkcompute/{model} --allow-all-tools --no-auto-update -p {task}' },
-  cline: { command: 'cline -y {task}' },
+  // It runs unattended only in a folder the user trusted, or with this set.
+  cline: { command: 'cline -y {task}', env: { CLINE_TRUST_WORKSPACE: '1' } },
   kilo: { command: 'kilo run --auto --model silkcompute/{model} {task}' },
   goose: { command: 'goose run -t {task}' },
   crush: { command: 'crush run -y -q -m silkcompute/{model} {task}' },
